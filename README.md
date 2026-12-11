@@ -13,7 +13,7 @@ Library, Linux command-line tool and desktop app for StreetPass-ing nearby Ninte
 
 - Find nearby consoles with StreetPass enabled and exchange messages with them.
 - Keep an inbox and outbox, and choose which games to receive messages for.
-- Create and inspect StreetPass Mii Plaza messages.
+- Create and inspect StreetPass messages using plugins.
 - Import messages from a CEC save image, folder or message file.
 - Copy inbox messages to an existing StreetPass folder in emulators.
 - Decode StreetPass packet captures and inspect message files as JSON.

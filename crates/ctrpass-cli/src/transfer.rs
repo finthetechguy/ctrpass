@@ -138,12 +138,16 @@ pub struct ExportArgs<'a> {
     pub mailbox: Mailbox,
     pub title: Option<u32>,
     pub raw: bool,
+    pub zippass: bool,
     pub dry_run: bool,
     pub force: bool,
 }
 
 pub fn export(store: &Path, args: &ExportArgs) -> Result<(), String> {
     let store = Store::open(store).map_err(e)?;
+    if args.zippass {
+        return export_zippass(&store, args);
+    }
     let mut messages: Vec<_> = store
         .messages(args.title, Some(args.mailbox))
         .map_err(e)?
@@ -215,6 +219,21 @@ pub fn export(store: &Path, args: &ExportArgs) -> Result<(), String> {
         "delivered": delivered,
         "messages": results,
     });
+    println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    Ok(())
+}
+
+fn export_zippass(store: &Store, args: &ExportArgs) -> Result<(), String> {
+    let dest = args.dest.ok_or("--zippass needs a file to write")?;
+    let messages = export::zippass::shareable(store, args.title).map_err(e)?;
+    let out = if args.dry_run {
+        json!({"would_write": messages.len()})
+    } else {
+        match export::zippass::write(&messages, dest).map_err(e)? {
+            0 => return Err("the outbox has nothing to share".into()),
+            n => json!({"file": dest.display().to_string(), "written": n}),
+        }
+    };
     println!("{}", serde_json::to_string_pretty(&out).unwrap());
     Ok(())
 }

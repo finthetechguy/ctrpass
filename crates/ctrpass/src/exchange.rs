@@ -51,7 +51,7 @@ fn effective_mode(mode: u8, room: bool) -> Option<u8> {
 }
 
 /// Whether a stored outbox message may be sent: it is authentic and was not received from a console.
-fn servable(store: &Store, c: &Container) -> bool {
+pub(crate) fn servable(store: &Store, c: &Container) -> bool {
     store.verify(c) != Some(false)
         && !matches!(
             store

@@ -71,6 +71,7 @@ class Window(Adw.ApplicationWindow):
             ("new-message", lambda *_: self.messages_page.new_message()),
             ("import-file", lambda *_: self.import_dialog(folder=False)),
             ("import-folder", lambda *_: self.import_dialog(folder=True)),
+            ("export-zippass", lambda *_: self.export_dialog()),
             ("to-emulator", lambda *_: self.to_emulator()),
         ):
             action = Gio.SimpleAction.new(name, None)
@@ -206,6 +207,8 @@ class Window(Adw.ApplicationWindow):
                 self.toast("Those messages are already here")
             elif got["titles"]:
                 self.toast(f"Added {plural(len(got['titles']), 'game')}")
+            elif got["refused"]:
+                self.toast(f"Can't import: {got['refused'][0][1]}")
             else:
                 self.toast("No messages found")
 
@@ -213,6 +216,26 @@ class Window(Adw.ApplicationWindow):
             Gtk.FileDialog(title="Import Folder").select_folder(self, None, done)
         else:
             Gtk.FileDialog(title="Import File", filters=message_filters()).open(self, None, done)
+
+    def export_dialog(self):
+        if self.store is None:
+            self.toast("The messages folder can't be opened")
+            return
+
+        def done(d, result):
+            try:
+                f = d.save_finish(result)
+            except GLib.Error:
+                return
+            try:
+                n = self.store.export_zippass(f.get_path())
+            except (ValueError, RuntimeError, OSError) as e:
+                self.toast(f"Can't export: {e}")
+                return
+            self.toast(f"Exported {plural(n, 'message')}" if n else "No messages to send in the outbox")
+
+        chooser = Gtk.FileDialog(title="Export ZipPass", initial_name="streetpass.pass.zip")
+        chooser.save(self, None, done)
 
     def to_emulator(self):
         if self.store is None:

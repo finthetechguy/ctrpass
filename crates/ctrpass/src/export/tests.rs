@@ -163,3 +163,85 @@ fn writes_raw_files() {
     assert_eq!(back.messages.len(), 2);
     assert_eq!(back.messages[0].mailbox, None);
 }
+
+#[test]
+fn shares_the_outbox_as_a_zippass() {
+    let d = tempfile::tempdir().unwrap();
+    let mut from = Store::open(&d.path().join("from")).unwrap();
+    let file = d.path().join("a.pass.zip");
+    assert_eq!(zippass::write(&[], &file).unwrap(), 0);
+    assert!(!file.exists());
+    from.add_message(&sample(PLAZA, 1), Mailbox::Outbox, None, None)
+        .unwrap();
+    from.add_message(&sample(OTHER, 2), Mailbox::Outbox, None, None)
+        .unwrap();
+    from.add_message(&sample(PLAZA, 3), Mailbox::Inbox, None, None)
+        .unwrap();
+    let messages = zippass::shareable(&from, None).unwrap();
+    assert_eq!(zippass::write(&messages, &file).unwrap(), 2);
+
+    let src = read(&file).unwrap();
+    assert!(src.shared && src.skipped.is_empty());
+    let mut to = Store::open(&d.path().join("to")).unwrap();
+    assert_eq!(import(&mut to, &src, None).unwrap().added, 2);
+    let held = to.messages(None, Some(Mailbox::Inbox)).unwrap();
+    assert_eq!(held.len(), 2);
+    assert!(held.iter().any(|s| s.container == sample(OTHER, 2)));
+    assert_eq!(import(&mut to, &src, None).unwrap().duplicates, 2);
+}
+
+#[test]
+fn zippass_import_checks_entries_and_drops_nothing() {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    let mut good = sample(PLAZA, 100).as_bytes().to_vec();
+    let at = good.len() - crate::cec::container::TRAILER_LEN - 1;
+    good[at] ^= 1;
+    let good = crate::cec::container::Container::parse(&good).unwrap();
+    let good_name = crate::store::message_file_name(100);
+    for (name, data) in [
+        (format!("00020800/{good_name}"), good.as_bytes()),
+        (format!("../{good_name}"), good.as_bytes()),
+        (format!("00030600/{good_name}"), good.as_bytes()),
+        ("00020800/_wrongname00".into(), good.as_bytes()),
+        ("00020800/_big".into(), &vec![0x60; 0x20000][..]),
+    ] {
+        zip.start_file(name, options).unwrap();
+        zip.write_all(data).unwrap();
+    }
+    let src = zippass::read(&zip.finish().unwrap().into_inner()).unwrap();
+    assert_eq!((src.messages.len(), src.skipped.len()), (1, 4));
+
+    let d = tempfile::tempdir().unwrap();
+    let mut store = Store::open(d.path()).unwrap();
+    for id in 0..crate::store::INBOX_MAX_MESSAGES as u64 {
+        store
+            .add_message(&sample(PLAZA, id), Mailbox::Inbox, None, None)
+            .unwrap();
+    }
+    let got = import(&mut store, &src, None).unwrap();
+    assert_eq!((got.added, got.refused.len()), (0, 1));
+    assert_eq!(
+        store.messages(None, None).unwrap().len(),
+        crate::store::INBOX_MAX_MESSAGES
+    );
+}
+
+#[test]
+fn zippass_import_keeps_messages_that_share_an_id() {
+    let d = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&d.path().join("store")).unwrap();
+    let mut other = sample(PLAZA, 0).as_bytes().to_vec();
+    let at = other.len() - crate::cec::container::TRAILER_LEN - 1;
+    other[at] ^= 1;
+    let other = crate::cec::container::Container::parse(&other).unwrap();
+    for c in [sample(PLAZA, 0), other] {
+        let file = d.path().join("one.pass.zip");
+        zippass::write(&[c], &file).unwrap();
+        let src = read(&file).unwrap();
+        assert_eq!(import(&mut store, &src, None).unwrap().added, 1);
+        assert_eq!(import(&mut store, &src, None).unwrap().duplicates, 1);
+    }
+    assert_eq!(store.messages(None, None).unwrap().len(), 2);
+}

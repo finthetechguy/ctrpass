@@ -1,9 +1,10 @@
-//! Messages and title details found in a dump: a save image, a folder, or a message file.
+//! Messages and title details found in a save image, a folder, a message file or a ZipPass file.
 
 use std::fs;
 use std::path::Path;
 
 use super::savefs::{self, SaveFs};
+use super::zippass;
 use crate::Error;
 use crate::cec::container::{self, Container};
 use crate::cec::envelope;
@@ -42,6 +43,8 @@ pub struct Source {
     pub titles: Vec<TitleInfo>,
     /// Files that looked like messages but could not be read, with the reason.
     pub skipped: Vec<(String, String)>,
+    /// Shared by someone else, so importing never drops inbox messages to make room.
+    pub shared: bool,
 }
 
 fn decode_name(data: &[u8]) -> String {
@@ -193,7 +196,7 @@ fn walk(
     Ok(())
 }
 
-/// Reads a save image, a folder tree (console-shaped or not), or a message file.
+/// Reads a save image, a folder tree (console-shaped or not), a ZipPass file or a message file.
 pub fn read(path: &Path) -> Result<Source, Error> {
     let meta = fs::metadata(path)?;
     if meta.is_dir() {
@@ -216,6 +219,9 @@ pub fn read(path: &Path) -> Result<Source, Error> {
     let data = fs::read(path)?;
     if data.starts_with(savefs::MAGIC) {
         return read_save(&data);
+    }
+    if data.starts_with(zippass::MAGIC) {
+        return zippass::read(&data);
     }
     let mut src = Source::default();
     let name = path

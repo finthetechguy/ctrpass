@@ -3,8 +3,12 @@
 pub mod folder;
 pub mod savefs;
 pub mod source;
+pub mod zippass;
+
+use sha2::{Digest, Sha256};
 
 use crate::Error;
+use crate::cec::container::Container;
 use crate::store::{Mailbox, Origin, Store};
 
 pub use folder::{CecFolder, Delivery};
@@ -20,6 +24,19 @@ pub struct Imported {
     pub titles: Vec<u32>,
     /// Titles whose key in the dump differs from the one already held.
     pub key_conflicts: Vec<u32>,
+}
+
+fn same_message(a: &Container, b: &Container) -> bool {
+    let mut b = b.clone();
+    b.set_message_id(a.message_id());
+    *a == b
+}
+
+fn content_id(c: &Container) -> u64 {
+    let mut c = c.clone();
+    c.set_message_id(0);
+    let hash = Sha256::digest(c.as_bytes());
+    u64::from_le_bytes(hash[..8].try_into().unwrap())
 }
 
 /// Copies what a dump holds into the store, keeping each message's box unless `to` overrides it.
@@ -41,17 +58,34 @@ pub fn import(store: &mut Store, src: &Source, to: Option<Mailbox>) -> Result<Im
     }
     for f in &src.messages {
         let mailbox = to.or(f.mailbox).unwrap_or(Mailbox::Inbox);
-        let c = &f.container;
+        let mut c = f.container.clone();
         let held = store.messages(Some(c.title()), Some(mailbox))?;
-        if held
+        let taken = held
             .iter()
-            .any(|s| s.container.message_id() == c.message_id())
-        {
+            .any(|s| s.container.message_id() == c.message_id());
+        let duplicate = if src.shared {
+            held.iter().any(|s| same_message(&s.container, &c))
+        } else {
+            taken
+        };
+        if duplicate {
             out.duplicates += 1;
             continue;
         }
+        // Shared messages from different people can carry the same ID, often zero.
+        if src.shared && (taken || c.message_id() == 0) {
+            c.set_message_id(content_id(&c));
+        }
+        if src.shared && mailbox == Mailbox::Inbox {
+            let (bytes, slots) = store.inbox_room(c.title())?;
+            if slots == 0 || c.len() > bytes {
+                out.refused
+                    .push((f.path.clone(), "the inbox is full".into()));
+                continue;
+            }
+        }
         let origin = Origin::Local(format!("imported from {}", f.path));
-        match store.add_message(c, mailbox, None, Some(origin)) {
+        match store.add_message(&c, mailbox, None, Some(origin)) {
             Ok(_) => out.added += 1,
             Err(Error::Authentication) => out.refused.push((
                 f.path.clone(),

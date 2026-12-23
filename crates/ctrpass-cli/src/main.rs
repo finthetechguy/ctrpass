@@ -97,7 +97,7 @@ enum Command {
         #[command(subcommand)]
         action: store::Action,
     },
-    /// Copy messages and title keys into the store from a save image, CEC folder or message file.
+    /// Copy messages and title keys into the store from a save image, CEC folder, ZipPass or message file.
     Import {
         from: PathBuf,
         /// File every message in this box instead of the one it was kept in.
@@ -119,6 +119,9 @@ enum Command {
         /// Write plain message files as TITLE/_id instead.
         #[arg(long)]
         raw: bool,
+        /// Write the outbox to a ZipPass file at DEST instead.
+        #[arg(long, requires = "dest", conflicts_with_all = ["raw", "mailbox", "force"])]
+        zippass: bool,
         /// Report what would be delivered without writing.
         #[arg(long)]
         dry_run: bool,
@@ -344,6 +347,7 @@ fn run(cli: Cli) -> Result<(), String> {
             mailbox,
             title,
             raw,
+            zippass,
             dry_run,
             force,
         } => {
@@ -353,6 +357,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 mailbox: mailbox.into(),
                 title,
                 raw,
+                zippass,
                 dry_run,
                 force,
             };

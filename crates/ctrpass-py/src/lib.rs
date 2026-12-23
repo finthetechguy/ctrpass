@@ -474,7 +474,7 @@ impl Store {
         self.with(|s| s.set_peers_json(&v))
     }
 
-    /// Copies messages and title keys in from a save image, CEC folder or message file.
+    /// Copies messages and title keys in from a save image, CEC folder, ZipPass or message file.
     #[pyo3(signature = (path, to=None))]
     fn import_from(&self, py: Python<'_>, path: PathBuf, to: Option<&str>) -> PyResult<PyObject> {
         let to = to.map(mailbox).transpose()?;
@@ -491,6 +491,13 @@ impl Store {
                 "skipped": src.skipped,
             }),
         )
+    }
+
+    /// Writes the outbox to a ZipPass file, returning how many messages went in.
+    #[pyo3(signature = (dest, title=None))]
+    fn export_zippass(&self, dest: PathBuf, title: Option<u32>) -> PyResult<usize> {
+        let messages = self.with(|s| export::zippass::shareable(s, title))?;
+        export::zippass::write(&messages, &dest).map_err(err)
     }
 
     /// Delivers one box into a console-shaped CEC folder, returning what happened to each message.

@@ -18,6 +18,7 @@ sha2 = "0.10"
 thiserror = "2"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 wasmi = { version = "2", default-features = false, features = ["std", "validate", "auto-dispatch"] }
+zip = { version = "7", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 tempfile = "3"

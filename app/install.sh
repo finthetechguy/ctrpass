@@ -7,7 +7,7 @@ usage() {
 Usage: install.sh [options]
 
   --prefix DIR     Install under DIR (default /usr/local)
-  --bin FILE       The ctrpass binary to install (default: the release build)
+  --bin FILE       The ctrpass binary to install (default: the downloaded or built one)
   --group NAME     Group allowed to start StreetPass without a password (default ctrpass)
   --user NAME      Add NAME to that group
   --no-rule        Always ask for a password
@@ -18,7 +18,14 @@ USAGE
 
 here=$(cd "$(dirname "$0")" && pwd)
 prefix=/usr/local
-bin="$here/../target/release/ctrpass"
+# A release download has the binary and wheels next to this script.
+if [ -f "$here/ctrpass" ]; then
+    bin="$here/ctrpass"
+    packages="$here/*.whl"
+else
+    bin="$here/../target/release/ctrpass"
+    packages="$here/../crates/ctrpass-py $here"
+fi
 group=ctrpass
 user=
 rule=1
@@ -89,4 +96,4 @@ else
 fi
 
 echo "Installed ctrpass to $bindir."
-echo "Install the app with: pip install $here/../crates/ctrpass-py $here"
+echo "Install the app with: python3 -m pip install $packages"

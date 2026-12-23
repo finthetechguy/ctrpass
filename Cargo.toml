@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/ctrpass", "crates/ctrpass-cli", "crates/ctrpass-py"]
 
 [workspace.package]
-version = "0.1.0"
+version = "12.2026.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.86"

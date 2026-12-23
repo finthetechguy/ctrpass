@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "ctrpass"
-version = "0.1.0"
+version = "12.2026.0"
 dependencies = [
  "aes",
  "ccm",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "ctrpass-cli"
-version = "0.1.0"
+version = "12.2026.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -280,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "ctrpass-py"
-version = "0.1.0"
+version = "12.2026.0"
 dependencies = [
  "ctrpass",
  "pyo3",

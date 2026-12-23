@@ -20,7 +20,7 @@ Library, Linux command-line tool and desktop app for StreetPass-ing nearby Ninte
 
 ## Requirements
 
-- Rust 1.85 or newer to build from source.
+- Rust 1.86 or newer to build from source.
 - Linux, `iw` and `ip` (iproute2) for local wireless.
 - A Wi-Fi adapter that supports monitor mode for scanning and frame injection for exchanges. ctrpass uses active monitor mode when available or instead tries mixed mode on channel 1.
 - For exchanges, an `aes_keys.txt` dumped from your own 3DS. It needs `slot0x2EKeyN` or both `slot0x2EKeyX` and `slot0x2EKeyY`, plus `streetpassHmacKey`. Reading or creating Mii records also needs the key for slot `0x31`. Creating signed messages requires a signing key for the game.
@@ -30,6 +30,27 @@ For the desktop app:
 - Python 3.10 or newer.
 - GTK 4, libadwaita 1.7 or newer, and PyGObject 3.48 or newer.
 - polkit.
+
+## Installing from release
+
+Download the archive for your architecture (`x86_64` or `aarch64`) from [Releases](https://github.com/finthetechguy/ctrpass/releases/latest). Rust is not needed.
+
+```sh
+tar -xzf ctrpass-linux-x86_64.tar.gz
+cd ctrpass-linux-x86_64
+sudo sh install.sh --no-rule
+```
+
+The above commands installs the CLI tool. For the desktop app, also run:
+
+```sh
+python3 -m venv --system-site-packages ~/.local/share/ctrpass-app
+~/.local/share/ctrpass-app/bin/pip install ./*.whl
+mkdir -p ~/.local/bin
+ln -sf ~/.local/share/ctrpass-app/bin/ctrpass-app ~/.local/bin/
+```
+
+`~/.local/bin` needs to be on your `PATH`. See [Installing the desktop app](#installing-the-desktop-app) for first-time setup and the password prompt options.
 
 ## Building
 
@@ -44,6 +65,8 @@ maturin develop --release --manifest-path crates/ctrpass-py/Cargo.toml
 ```
 
 ## Installing the desktop app
+
+The commands below install a source build. After installing from a release, skip them.
 
 The app runs as your user and starts `ctrpass serve` through polkit when it needs the radio.
 

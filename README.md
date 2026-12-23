@@ -15,7 +15,7 @@ Library, Linux command-line tool and desktop app for StreetPass-ing nearby Ninte
 - Keep an inbox and outbox, and choose which games to receive messages for.
 - Create and inspect StreetPass messages using plugins.
 - Import messages from a CEC save image, folder or message file.
-- Copy inbox messages to an existing StreetPass folder in emulators.
+- Copy inbox messages to an existing StreetPass folder in emulators, including ZipPass.
 - Decode StreetPass packet captures and inspect message files as JSON.
 
 ## Requirements
